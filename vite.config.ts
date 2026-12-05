@@ -19,7 +19,7 @@ function serviceWorker(): Plugin {
         .update(readFileSync('index.html'))
         .digest('hex')
         .slice(0, 10)
-      const source = readFileSync('src/sw.js', 'utf8').replace('__ASSETS__', JSON.stringify(assets)).replace('__VERSION__', version)
+      const source = readFileSync('src/sw.js', 'utf8').replaceAll('__ASSETS__', JSON.stringify(assets)).replaceAll('__VERSION__', version)
       this.emitFile({ type: 'asset', fileName: 'sw.js', source })
     },
   }

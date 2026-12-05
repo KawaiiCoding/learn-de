@@ -110,6 +110,7 @@ export function Reader({ id, start }: { id: string; start?: string }) {
         </span>
       </header>
 
+      <PathHint self={`/doc/${doc.id}`} />
       <p className="muted small">{doc.title}</p>
       <h2>{sec.h}</h2>
 

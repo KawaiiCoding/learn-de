@@ -104,6 +104,7 @@ export function UnitView({ id }: { id: string }) {
   return (
     <div className="page">
       <Top title={u.title} back="/learn" />
+      <PathHint self={`/lesson/${u.id}`} />
       <div className="card">
         <p>{u.desc}</p>
         <p className="muted small">
@@ -160,6 +161,7 @@ export function GrammarLesson({ id }: { id: string }) {
     return (
       <div className="page">
         <Top title={g.title} back="/learn/grammar" />
+        <PathHint self={`/grammar/${g.id}`} />
         <div className="card">
           <p>{g.intro}</p>
         </div>

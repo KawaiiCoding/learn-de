@@ -177,6 +177,7 @@ export function DialogueView({ id }: { id: string }) {
     return (
       <div className="page">
         <Top title={d.title} back="/speak" />
+        {mode === 'pick' && <PathHint self={`/dialog/${d.id}`} />}
         <div className="card">
           <p>{d.scene}</p>
           <p className="muted small">

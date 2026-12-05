@@ -1444,3 +1444,39 @@ section.locked .item,
 .item:has(.pill.now) {
   border-color: var(--primary);
 }
+
+/* Guided tour */
+.tour {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+}
+
+.tour-ring {
+  position: fixed;
+  border-radius: 18px;
+  border: 3px solid var(--gold);
+  /* The huge shadow dims everything except the highlighted element. */
+  box-shadow: 0 0 0 9999px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  transition: all 0.25s ease;
+}
+
+.tour-card {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  max-width: 528px;
+  margin: 0 auto;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.onboard .field {
+  width: 100%;
+}

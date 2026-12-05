@@ -1,5 +1,5 @@
 // Service worker: makes the app installable and usable offline.
-// __ASSETS__ and __VERSION__ are filled in at build time (see vite.config.ts).
+// The file list and the version below are filled in at build time (see vite.config.ts).
 const SHELL = 'shell-__VERSION__'
 const AUDIO = 'audio-v1'
 const ASSETS = __ASSETS__
@@ -26,7 +26,7 @@ self.addEventListener('activate', event => {
 // so a cached clip has to be answered with a matching 206 slice.
 async function audio(request) {
   const cache = await caches.open(AUDIO)
-  let res = await cache.match(request.url)
+  let res = await cache.match(request.url, { ignoreVary: true })
   if (!res) {
     res = await fetch(request.url)
     if (!res.ok) return res
@@ -63,14 +63,15 @@ async function page(request) {
     if (res.ok) await cache.put('index.html', res.clone())
     return res
   } catch {
-    return (await cache.match('index.html')) ?? Response.error()
+    return (await cache.match('index.html', { ignoreVary: true })) ?? Response.error()
   }
 }
 
 // Everything else from the app: saved copy first, network as a fallback.
+// ignoreVary matters: scripts are requested with an Origin header, the saved copies were fetched without one.
 async function asset(request) {
   const cache = await caches.open(SHELL)
-  return (await cache.match(request, { ignoreSearch: true })) ?? fetch(request)
+  return (await cache.match(request, { ignoreSearch: true, ignoreVary: true })) ?? fetch(request)
 }
 
 self.addEventListener('fetch', event => {

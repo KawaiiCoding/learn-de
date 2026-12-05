@@ -3,40 +3,84 @@ import { IconArrowRight, IconCheck, IconChevronRight, IconFlame, IconHeadphones,
 import { chapterProgress, chapterTodo, currentChapter, todaySteps } from '../lib/journey.ts'
 import { plan } from '../lib/session.ts'
 import { streak, today, update, useStore } from '../lib/store.ts'
+import { speak } from '../lib/audio.ts'
 import { Bar, go } from '../ui.tsx'
+import { Tour } from './Next.tsx'
 
+/** First start: what the app does, then the three settings that make it personal. */
 function Onboarding() {
   const s = useStore()
   const [n, setN] = useState(0)
+  const [person, setPerson] = useState(s.set.person)
   const pages = [
-    {
-      h: 'Willkommen bei Angekommen',
-      t: 'Your path to speaking German with confidence, understanding your naturalization documents and handling everyday life. You always get one clear next step.',
-    },
-    {
-      h: 'So läuft ein Tag',
-      t: 'Four short steps: review what is due, learn new words, one grammar or reading block, then speak aloud. About 30 to 45 minutes in total. You can stop after any step.',
-    },
-    {
-      h: 'Wie viel Zeit geben Sie sich?',
-      t: 'The app spreads the material over this time and sets your daily target. You can change it later in your profile.',
-    },
+    { h: 'Willkommen bei Angekommen', t: 'Your path to speaking German with confidence, understanding your naturalization documents and handling everyday life. You always get one clear next step.' },
+    { h: 'So läuft ein Tag', t: 'Four short steps: review what is due, learn new words, one grammar or reading block, then speak aloud. About 30 to 45 minutes in total. You can stop after any step.' },
+    { h: 'Wie heißen Sie?', t: 'Your name is used in sample letters, dialogues and answers, so you practise the sentences you will really say. It stays on this device. You can skip this.' },
+    { h: 'Welche Stimme möchten Sie hören?', t: 'Pick the voice closest to your own: it is easier to imitate. Tap to hear an example.' },
+    { h: 'Wie viel Zeit geben Sie sich?', t: 'The app spreads the material over this time and sets your daily target. You can change everything later in your profile.' },
   ]
   const last = n === pages.length - 1
+  const finish = () => {
+    const named = person.last.trim() !== ''
+    update(st => {
+      st.set.onboarded = true
+      st.set.planStart = today()
+      st.set.person = { ...person, first: person.first.trim(), last: person.last.trim() }
+    })
+    // The name is put into the content once at start, so reload to apply it everywhere.
+    if (named) location.reload()
+  }
   return (
     <div className="page onboard">
       <IconRoute size={56} className="big-icon" />
       <h2>{pages[n].h}</h2>
       <p className="muted">{pages[n].t}</p>
+      {n === 2 && (
+        <>
+          <div className="row wrap">
+            {(['Herr', 'Frau'] as const).map(t => (
+              <button key={t} className={person.title === t ? 'chip on' : 'chip'} onClick={() => setPerson({ ...person, title: t })}>
+                {t}
+              </button>
+            ))}
+          </div>
+          <input className="field" placeholder="Vorname" value={person.first} onChange={e => setPerson({ ...person, first: e.target.value })} />
+          <input className="field" placeholder="Nachname" value={person.last} onChange={e => setPerson({ ...person, last: e.target.value })} />
+        </>
+      )}
+      {n === 3 && (
+        <div className="row wrap">
+          {(
+            [
+              ['m', 'Männlich'],
+              ['f', 'Weiblich'],
+              ['mix', 'Gemischt'],
+            ] as const
+          ).map(([v, label]) => (
+            <button
+              key={v}
+              className={s.set.voice === v ? 'chip on' : 'chip'}
+              onClick={() => {
+                update(st => void (st.set.voice = v))
+                void speak('Ich möchte gern einen Termin vereinbaren.')
+              }}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       {last && (
         <div className="row wrap">
-          {[
-            [14, '2 Wochen'],
-            [30, '1 Monat'],
-            [60, '2 Monate'],
-            [90, '3 Monate'],
-          ].map(([days, label]) => (
-            <button key={days} className={s.set.planDays === days ? 'chip on' : 'chip'} onClick={() => update(st => void (st.set.planDays = days as number))}>
+          {(
+            [
+              [14, '2 Wochen'],
+              [30, '1 Monat'],
+              [60, '2 Monate'],
+              [90, '3 Monate'],
+            ] as const
+          ).map(([days, label]) => (
+            <button key={days} className={s.set.planDays === days ? 'chip on' : 'chip'} onClick={() => update(st => void (st.set.planDays = days))}>
               {label}
             </button>
           ))}
@@ -47,19 +91,14 @@ function Onboarding() {
           <i key={k} className={k === n ? 'on' : ''} />
         ))}
       </div>
-      <button
-        className="btn primary wide big"
-        onClick={() =>
-          last
-            ? update(st => {
-                st.set.onboarded = true
-                st.set.planStart = today()
-              })
-            : setN(n + 1)
-        }
-      >
-        {last ? 'Los geht’s' : 'Weiter'} <IconArrowRight size={20} />
+      <button className="btn primary wide big" onClick={() => (last ? finish() : setN(n + 1))}>
+        {last ? 'Los geht’s' : n === 2 && !person.last.trim() ? 'Überspringen' : 'Weiter'} <IconArrowRight size={20} />
       </button>
+      {n > 0 && (
+        <button className="link" onClick={() => setN(n - 1)}>
+          Zurück
+        </button>
+      )}
     </div>
   )
 }
@@ -79,6 +118,7 @@ export function Home() {
 
   return (
     <div className="page">
+      {!s.set.toured && <Tour />}
       <header className="home-head">
         <div>
           <p className="muted small">{p.over ? 'Plan abgeschlossen: weiter festigen' : `Tag ${p.day} von ${s.set.planDays}`}</p>

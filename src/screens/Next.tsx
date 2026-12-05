@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { IconArrowRight, IconCheck, IconLock, IconLockOpen, IconRosetteDiscountCheck, IconRoute, IconX } from '@tabler/icons-react'
 import { chapters } from '../content/index.ts'
-import { chapterProgress, chapterTodo, currentChapter, markOf, nextStep, openUpTo, placeOf, UNLOCK_AT, type StepInfo } from '../lib/journey.ts'
+import { chapterProgress, chapterTodo, currentChapter, markOf, nextStep, openUpTo, placeOf, todaySteps, UNLOCK_AT, type StepInfo } from '../lib/journey.ts'
 import { update, useStore } from '../lib/store.ts'
 import { Bar, go, Top } from '../ui.tsx'
 
@@ -14,31 +14,35 @@ export function LockTag({ n, plain }: { n: number; plain?: boolean }) {
   )
 }
 
-// Hiding the path hint lasts until the app is reloaded: it is a reminder, not a rule.
-let hintHidden = false
+// Closing a hint hides it for that place until the app is reloaded: it is a reminder, not a rule.
+const hintHidden = new Set<string>()
 
 /**
- * Shown at the top of the browse tabs: what the path suggests doing first and where to find it.
- * `here` is this tab's route. The learner can ignore it, close it, or jump straight there.
+ * The gentle nudge back to the path. On a browse tab (`here` = the tab's route) it says what to do first and
+ * where to find it. On a detail page (`self` = the route of the thing opened) it only appears when that thing
+ * is not the next step. The learner can ignore it, close it, or jump straight there.
  */
-export function PathHint({ here }: { here: string }) {
+export function PathHint({ here, self }: { here?: string; self?: string }) {
   const s = useStore()
   const [, force] = useState(0)
   const next = nextStep(s)
-  if (hintHidden || !next) return null
+  const key = self ?? here ?? ''
+  if (!next || hintHidden.has(key)) return null
+  // Already on the path: nothing to say.
+  if (self && todaySteps(s).some(x => !x.done && x.to === self)) return null
   const place = placeOf(next.to)
-  const inThisTab = place.tab === here
+  const inThisTab = !self && place.tab === here
   return (
     <div className="card path-hint">
       <div className="row between">
         <span className="label">
-          <IconRoute size={16} /> Dein Weg
+          <IconRoute size={16} /> {self ? 'Nicht dein nächster Schritt' : 'Dein Weg'}
         </span>
         <button
           className="icon-btn small-btn"
           aria-label="Hinweis ausblenden"
           onClick={() => {
-            hintHidden = true
+            hintHidden.add(key)
             force(n => n + 1)
           }}
         >
@@ -48,7 +52,9 @@ export function PathHint({ here }: { here: string }) {
       <span>
         Am besten zuerst: <b>{next.title}</b>
       </span>
-      <span className="muted small">{inThisTab ? 'It is on this page, marked “Jetzt dran”. You can also do anything else here.' : `You find it under ${place.label}. You can also browse here freely.`}</span>
+      <span className="muted small">
+        {self ? 'You can stay here, but the path works best in order.' : inThisTab ? 'It is on this page, marked “Jetzt dran”. You can also do anything else here.' : `You find it under ${place.label}. You can also browse here freely.`}
+      </span>
       <button className="btn primary wide" onClick={() => go(next.to)}>
         Direkt dorthin <IconArrowRight size={18} />
       </button>
@@ -171,6 +177,72 @@ export function Journey() {
           </div>
         )
       })}
+    </div>
+  )
+}
+
+interface TourStep {
+  /** CSS selector of the element to point at. */
+  at: string
+  h: string
+  t: string
+}
+
+const TOUR: TourStep[] = [
+  { at: '.card.next', h: 'Dein nächster Schritt', t: 'This card always shows what to do now. One tap on “Starten” is all you need.' },
+  { at: '.steps', h: 'Dein Tag', t: 'Four steps a day. They tick off as you go; you can stop after any of them.' },
+  { at: '.chapter-strip', h: 'Dein Kapitel', t: 'Eight chapters, each ending in something you can really do. The next one opens at 80%.' },
+  { at: '.tabs button:nth-child(2)', h: 'Lernen', t: 'All words and grammar by chapter. The item marked “Jetzt dran” is your next step.' },
+  { at: '.tabs button:nth-child(3)', h: 'Lesen', t: 'Your naturalization documents and reading practice, passage by passage.' },
+  { at: '.tabs button:nth-child(4)', h: 'Sprechen', t: 'Dialogues where you speak your role, and the interview trainer.' },
+  { at: '.tabs button:nth-child(5)', h: 'Hören', t: 'Podcasts and radio matched to your level.' },
+  { at: '.home-head .icon-btn', h: 'Profil', t: 'Plan, voice, your name, study times and offline download. If you wander off the path, a small card points you back.' },
+]
+
+/** A short guided tour of the home screen: a highlight moves from element to element with one line each. */
+export function Tour() {
+  const [n, setN] = useState(0)
+  const [box, setBox] = useState<DOMRect | null>(null)
+  const step = TOUR[n]
+
+  useEffect(() => {
+    const place = () => {
+      const el = document.querySelector(step.at)
+      if (!el) return setBox(null)
+      el.scrollIntoView({ block: 'center' })
+      setBox(el.getBoundingClientRect())
+    }
+    place()
+    // Measure again once fonts and layout have settled, so the highlight fits exactly.
+    const again = setTimeout(place, 350)
+    window.addEventListener('resize', place)
+    return () => {
+      clearTimeout(again)
+      window.removeEventListener('resize', place)
+    }
+  }, [step.at])
+
+  const end = () => update(st => void (st.set.toured = true))
+  const below = box ? box.top < window.innerHeight / 2 : true
+
+  return (
+    <div className="tour">
+      {box && <div className="tour-ring" style={{ top: box.top - 6, left: box.left - 6, width: box.width + 12, height: box.height + 12 }} />}
+      <div className="tour-card" style={below ? { top: Math.min((box?.bottom ?? 80) + 16, window.innerHeight - 230) } : { bottom: window.innerHeight - (box?.top ?? 0) + 16 }}>
+        <span className="label">
+          {n + 1} von {TOUR.length}
+        </span>
+        <b>{step.h}</b>
+        <span className="muted small">{step.t}</span>
+        <div className="row between">
+          <button className="link" onClick={end}>
+            Überspringen
+          </button>
+          <button className="btn primary" onClick={() => (n + 1 < TOUR.length ? setN(n + 1) : end())}>
+            {n + 1 < TOUR.length ? 'Weiter' : 'Fertig'}
+          </button>
+        </div>
+      </div>
     </div>
   )
 }

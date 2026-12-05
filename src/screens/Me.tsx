@@ -298,6 +298,21 @@ export function Me() {
         </div>
       </section>
 
+      <button
+        className="item"
+        onClick={() => {
+          update(st => void (st.set.toured = false))
+          go('/')
+        }}
+      >
+        <IconRoute size={22} />
+        <span className="grow">
+          <b>Rundgang noch einmal zeigen</b>
+          <span className="muted small block">The short tour of the home screen</span>
+        </span>
+        <IconChevronRight size={18} className="muted" />
+      </button>
+
       <button className="item" onClick={() => go('/method')}>
         <IconBulb size={22} />
         <span className="grow">

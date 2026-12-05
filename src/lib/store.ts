@@ -34,6 +34,8 @@ export interface Settings {
   notify: boolean
   /** The welcome steps have been completed. */
   onboarded: boolean
+  /** The guided tour of the screen has been shown. */
+  toured: boolean
   /** Which recorded voice to hear: male, female, or a mix of both. */
   voice: 'mix' | 'm' | 'f'
   /** Open every chapter instead of unlocking them one by one. */
@@ -82,7 +84,7 @@ function fresh(): State {
     ivDue: {},
     gram: {},
     earned: {},
-    set: { slow: false, theme: 'auto', asr: false, planStart: today(), planDays: 30, when: '', times: ['07:30', '21:00'], notify: false, onboarded: false, voice: 'mix', unlockAll: false, person: { title: 'Herr', first: '', last: '' } },
+    set: { slow: false, theme: 'auto', asr: false, planStart: today(), planDays: 30, when: '', times: ['07:30', '21:00'], notify: false, onboarded: false, toured: false, voice: 'mix', unlockAll: false, person: { title: 'Herr', first: '', last: '' } },
   }
 }
 
