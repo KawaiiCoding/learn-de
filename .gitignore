@@ -1,0 +1,4 @@
+node_modules
+dist
+.audio-list.json
+personal.json
