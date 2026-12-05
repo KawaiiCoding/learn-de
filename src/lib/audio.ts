@@ -97,21 +97,25 @@ export function speak(text: string, who?: Who): Promise<void> {
     }
     setNow(t)
     const k = audioKey(t, voiceOf(t, who))
-    if (el && keys.has(k)) {
-      el.src = `audio/${k}.mp3`
-      el.defaultPlaybackRate = rate
-      el.playbackRate = rate
-      el.onended = done
-      el.onerror = done
-      el.play().catch(done)
-    } else if ('speechSynthesis' in window) {
+    const browserVoice = () => {
+      if (my !== token) return
+      if (!('speechSynthesis' in window)) return done()
       const u = new SpeechSynthesisUtterance(t)
       u.lang = 'de-DE'
       u.rate = rate * 0.95
       u.onend = done
       u.onerror = done
       speechSynthesis.speak(u)
-    } else done()
+    }
+    if (el && keys.has(k)) {
+      el.src = `audio/${k}.mp3`
+      el.defaultPlaybackRate = rate
+      el.playbackRate = rate
+      el.onended = done
+      // A clip that cannot be loaded (offline and not saved yet) falls back to the browser voice.
+      el.onerror = browserVoice
+      el.play().catch(done)
+    } else browserVoice()
   })
 }
 

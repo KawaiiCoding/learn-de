@@ -1,13 +1,14 @@
-import { useRef, useState } from 'react'
-import { IconBell, IconBulb, IconCalendar, IconChevronRight, IconDownload, IconRoute, IconTrash, IconUpload } from '@tabler/icons-react'
+import { useEffect, useRef, useState } from 'react'
+import { IconBell, IconBulb, IconCalendar, IconChevronRight, IconCloudDownload, IconDeviceMobile, IconDownload, IconRoute, IconTrash, IconUpload } from '@tabler/icons-react'
 import { chapters } from '../content/index.ts'
 import { chapterProgress, currentChapter } from '../lib/journey.ts'
 import { speak } from '../lib/audio.ts'
+import { downloadAllAudio, offlineStatus, offlineSupported } from '../lib/offline.ts'
 import { askNotify, makeIcs, notifySupported } from '../lib/remind.ts'
 import { plan } from '../lib/session.ts'
 import { asrAvailable } from '../lib/speech.ts'
 import { exportData, importData, resetAll, streak, today, update, useStore } from '../lib/store.ts'
-import { go, Top } from '../ui.tsx'
+import { Bar, go, Top } from '../ui.tsx'
 
 const PLANS = [
   { days: 14, label: '2 Wochen' },
@@ -16,6 +17,65 @@ const PLANS = [
   { days: 90, label: '3 Monate' },
   { days: 180, label: '6 Monate' },
 ]
+
+/** Install hint and the download that makes every audio clip available without internet. */
+function OfflineCard() {
+  const [st, setSt] = useState<{ saved: number; total: number } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState(false)
+  const stop = useRef<AbortController | null>(null)
+  const installed = window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent)
+
+  useEffect(() => {
+    if (offlineSupported()) offlineStatus().then(setSt, () => undefined)
+    return () => stop.current?.abort()
+  }, [])
+
+  if (!offlineSupported()) return null
+  const complete = !!st && st.saved >= st.total
+
+  const start = async () => {
+    stop.current = new AbortController()
+    setBusy(true)
+    setFailed(false)
+    try {
+      await downloadAllAudio((saved, total) => setSt({ saved, total }), stop.current.signal)
+    } catch {
+      if (!stop.current.signal.aborted) setFailed(true)
+    }
+    setBusy(false)
+  }
+
+  return (
+    <section className="card">
+      <h3>
+        <IconDeviceMobile size={18} /> App & Offline
+      </h3>
+      {!installed && (
+        <p className="small">{ios ? 'Install: tap the Share button in Safari, then “Zum Home-Bildschirm”.' : 'Install: open the browser menu and choose “App installieren” or “Zum Startbildschirm hinzufügen”.'}</p>
+      )}
+      <p className="muted small">The app itself works without internet once it has been opened. Audio is saved as you hear it; download everything to have every clip offline. Podcasts and radio always need internet.</p>
+      {st && (
+        <>
+          <Bar v={st.saved / st.total} tone="ok" />
+          <p className="small">{complete ? 'All audio is saved on this device.' : `${st.saved} von ${st.total} Audios gespeichert`}</p>
+        </>
+      )}
+      {!complete &&
+        (busy ? (
+          <button className="btn ghost wide" onClick={() => stop.current?.abort()}>
+            Anhalten
+          </button>
+        ) : (
+          <button className="btn primary wide" onClick={() => void start()}>
+            <IconCloudDownload size={20} /> Alle Audios herunterladen (ca. 71 MB)
+          </button>
+        ))}
+      {failed && <p className="hint">The download was interrupted. Tap again to continue where it stopped.</p>}
+    </section>
+  )
+}
 
 /** The learner's name replaces the sample names in letters, dialogues and model answers. */
 function NameCard() {
@@ -116,6 +176,8 @@ export function Me() {
           ))}
         </div>
       </section>
+
+      <OfflineCard />
 
       <NameCard />
 
